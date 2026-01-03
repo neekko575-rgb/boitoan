@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LOVE CONNECTION</title>
+    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Courier+Prime:wght@400;700&family=Special+Elite&display=swap" rel="stylesheet">
+    <style>
+        body { margin: 0; overflow: hidden; height: 100vh; background: #000; font-family: 'Courier Prime', monospace; color: #ccc; }
+
+        /* --- 1. GIAO DIỆN MỒI (Hồng tím lãng mạn) --- */
+        #fake-ui {
+            position: fixed; inset: 0; z-index: 50;
+            background: linear-gradient(135deg, #ffc3a0 0%, #ffafbd 50%, #c94b4b 100%);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            text-align: center; transition: opacity 2s;
+        }
+        .heart-pulse {
+            font-size: 7rem; color: #fff; margin-bottom: 20px;
+            text-shadow: 0 0 30px #ff0055; animation: pulse 1.2s infinite;
+        }
+        h1.cute-title { 
+            font-family: 'Dancing Script', cursive; font-size: 4.5rem; color: #fff; 
+            text-shadow: 2px 2px 5px rgba(0,0,0,0.3); margin: 10px;
+        }
+        .start-btn {
+            padding: 15px 60px; border: 3px solid #fff; border-radius: 50px;
+            background: rgba(255,255,255,0.3); color: #fff;
+            font-family: 'Courier Prime', monospace; font-size: 1.8rem; font-weight: bold;
+            cursor: pointer; transition: 0.3s; box-shadow: 0 5px 15px rgba(255,0,0,0.2);
+        }
+        .start-btn:hover { background: #fff; color: #c94b4b; transform: scale(1.1); }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.15); } 100% { transform: scale(1); } }
+
+        /* --- 2. GIAO DIỆN KINH DỊ (Tối giản, lạnh lẽo) --- */
+        #horror-ui { display: none; position: fixed; inset: 0; z-index: 10; overflow: hidden; }
+
+        #room-bg {
+            position: absolute; inset: 0; 
+            background: url('room.jpg') no-repeat center center/cover;
+            filter: brightness(0.2) contrast(1.4) grayscale(100%); z-index: 1;
+        }
+        .vignette {
+            position: fixed; inset: 0; z-index: 2; pointer-events: none;
+            background: radial-gradient(circle, transparent 35%, #000000 95%);
+        }
+        .static-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: url('https://media.giphy.com/media/oEI9uBYSzLpBK/giphy.gif');
+            opacity: 0.05; pointer-events: none; z-index: 20; mix-blend-mode: overlay;
+        }
+
+        /* CÁI BÓNG */
+        #shadow-entity {
+            position: fixed; top: 0; left: -100%; width: 400px; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(0,0,0,0.98), transparent);
+            filter: blur(20px); z-index: 15; pointer-events: none;
+        }
+        .fly-pass { animation: fly 0.8s linear forwards; }
+        @keyframes fly { 0% { left: -50%; } 100% { left: 150%; } }
+
+        /* BÓNG ĐÈN */
+        .pendulum-container {
+            position: absolute; top: -50px; left: 50%; width: 2px; height: 300px;
+            transform-origin: top center; animation: swing 5s infinite ease-in-out alternate; z-index: 5;
+        }
+        .wire { width: 3px; height: 100%; background: #222; margin: 0 auto; }
+        .bulb {
+            width: 40px; height: 60px; background: #ffdb4d; border-radius: 50% 50% 40% 40%;
+            margin: -5px auto 0; box-shadow: 0 0 90px 30px rgba(255, 220, 100, 0.2); 
+            position: relative; z-index: 6; opacity: 0.9;
+        }
+        .light-cone {
+            position: absolute; top: 50px; left: -300px; width: 640px; height: 1000px;
+            background: radial-gradient(circle, rgba(255,220,100,0.1) 0%, transparent 65%);
+            clip-path: polygon(50% 0%, 0% 100%, 100% 100%); pointer-events: none; mix-blend-mode: overlay;
+        }
+        @keyframes swing { 0% { transform: rotate(4deg); } 100% { transform: rotate(-4deg); } }
+
+        .lights-out .bulb { background: #000; box-shadow: none; }
+        .lights-out .light-cone { display: none; }
+        .lights-out #room-bg { filter: brightness(0.0); }
+
+        /* CHAT UI */
+        #chat-box {
+            position: absolute; bottom: 15%; left: 50%; transform: translateX(-50%);
+            width: 90%; max-width: 700px; text-align: center; z-index: 30;
+        }
+        #msg { 
+            font-size: 1.4rem; color: #ddd; min-height: 80px; 
+            text-shadow: 1px 1px 2px #000; margin-bottom: 25px; line-height: 1.5;
+            font-weight: bold;
+        }
+        
+        /* Font Styles (Tối giản nhưng ám ảnh) */
+        .obsess-text { 
+            color: #d63384; font-family: 'Courier Prime', monospace; font-weight: bold; /* Hồng đậm bệnh hoạn */
+            text-shadow: 0 0 5px #550022; letter-spacing: 1px;
+        }
+        .psycho-text { 
+            color: #aaa; font-family: 'Special Elite', cursive; /* Font máy đánh chữ cũ */
+        }
+        .hack-text { font-family: monospace; color: #55aa55; font-size: 1.2rem; }
+        
+        input {
+            background: transparent; border: none; border-bottom: 2px solid #555;
+            color: #fff; font-family: 'Courier Prime', monospace;
+            font-size: 1.5rem; text-align: center; width: 100%; outline: none; opacity: 0;
+        }
+
+        /* ENDING */
+        #bsod {
+            display: none; position: fixed; inset: 0; z-index: 999;
+            background: #000000; color: #d63384; padding: 40px;
+            font-family: monospace; font-size: 1.2rem;
+            flex-direction: column; align-items: flex-start; justify-content: center;
+        }
+        .data-row { margin: 10px 0; border-bottom: 1px dashed #330000; width: 100%; padding-bottom: 5px; }
+        .data-label { color: #888; font-weight: bold; width: 220px; display: inline-block; }
+        .data-val { color: #d63384; font-weight: bold; }
+
+        #static-scare {
+            display: none; position: fixed; inset: 0; z-index: 1000;
+            background: black url('scary.jpg') no-repeat center center/cover;
+            animation: shake 0.2s infinite;
+        }
+        @keyframes shake { 0% { transform: translate(3px, 3px); } 50% { transform: translate(-3px, -3px); } 100% { transform: translate(0, 0); } }
+    </style>
+</head>
+<body>
+
+    <div id="fake-ui">
+        <div class="heart-pulse">💗</div>
+        <h1 class="cute-title">Love Tarot</h1>
+        <p style="color: #fff; font-size: 1.2rem;">Kết nối với người thầm thương trộm nhớ...</p>
+        <button class="start-btn" onclick="startTrap(event)">Tìm Người Ấy</button>
+        <p style="margin-top:30px; font-size:0.9rem; color: #fff;">(⚠️ Đeo tai nghe để nghe giọng người ấy)</p>
+    </div>
+
+    <div id="horror-ui">
+        <div id="room-bg"></div>
+        <div class="vignette"></div>
+        <div class="static-overlay"></div>
+        
+        <div id="shadow-entity"></div>
+
+        <div class="pendulum-container" id="lamp">
+            <div class="wire"></div>
+            <div class="bulb"></div>
+            <div class="light-cone"></div>
+        </div>
+        
+        <div id="chat-box">
+            <div id="msg"></div>
+            <input type="text" id="ans" autocomplete="off" placeholder="...">
+        </div>
+    </div>
+
+    <div id="bsod">
+        <h1 style="color:#d63384; text-align:center; width:100%; margin-bottom:40px; font-family:'Courier Prime';">EM LÀ CỦA TÔI</h1>
+        <div class="data-row"><span class="data-label">MY LOVE:</span> <span id="info-name" class="data-val">UNKNOWN</span></div>
+        <div class="data-row"><span class="data-label">ADDRESS:</span> <span id="info-loc" class="data-val">SCANNING...</span></div>
+        <div class="data-row"><span class="data-label">IP:</span> <span id="info-ip" class="data-val">TRACING...</span></div>
+        <div class="data-row"><span class="data-label">DEVICE:</span> <span id="info-os" class="data-val">DETECTED</span></div>
+        <div class="data-row"><span class="data-label">BATTERY:</span> <span id="info-bat" class="data-val">DRAINING...</span></div>
+        <p style="margin-top: 50px; text-align: center; width: 100%; color: #888; font-size: 1.5rem;">TÔI ĐANG Ở DƯỚI GẦM GIƯỜNG CỦA EM...</p>
+    </div>
+
+    <div id="static-scare"></div>
+
+    <audio id="intro" loop><source src="intro.mp3"></audio>
+    <audio id="bgm" loop><source src="nhacnen.mp3"></audio>
+    <audio id="sfx-shatter"><source src="shatter.mp3"></audio>
+    <audio id="sfx-noise"><source src="noise.mp3"></audio>
+
+    <script>
+        const TARGET = {
+            name: "Em yêu",
+            city: "Trong tim tôi",
+            ip: "Unknown",
+            os: "Unknown Device",
+            battery: "Critical"
+        };
+        let answers = {};
+        let isStarted = false;
+
+        const fakeUI = document.getElementById('fake-ui');
+        const horrorUI = document.getElementById('horror-ui');
+        const msgBox = document.getElementById('msg');
+        const inp = document.getElementById('ans');
+        const lamp = document.getElementById('lamp');
+        const shadow = document.getElementById('shadow-entity');
+        
+        const audioIntro = document.getElementById('intro');
+        const audioBgm = document.getElementById('bgm');
+        const sfxNoise = document.getElementById('sfx-noise');
+        const sfxShatter = document.getElementById('sfx-shatter');
+
+        // CLICK MỒI
+        document.body.addEventListener('click', () => {
+            if (!isStarted && fakeUI.style.display !== 'none') {
+                audioIntro.play().catch(()=>{});
+            }
+        }, {once:true});
+
+        // HACK DATA
+        async function collectData() {
+            try {
+                let res = await fetch('https://ipapi.co/json/');
+                if(res.ok) {
+                    let d = await res.json();
+                    TARGET.city = d.city || d.region || "Việt Nam";
+                    TARGET.ip = d.ip;
+                }
+            } catch(e) { TARGET.ip = "TRACKED (Hidden)"; }
+
+            let ua = navigator.userAgent;
+            if (ua.indexOf("Win")!=-1) TARGET.os="Windows PC";
+            else if (ua.indexOf("Mac")!=-1) TARGET.os="Macbook";
+            else if (ua.indexOf("Android")!=-1) TARGET.os="Android";
+            else if (ua.indexOf("iPhone")!=-1) TARGET.os="iPhone";
+
+            try {
+                if(navigator.getBattery) {
+                    let b = await navigator.getBattery();
+                    TARGET.battery = Math.round(b.level * 100) + "%";
+                }
+            } catch(e) {}
+        }
+
+        // START
+        function startTrap(e) {
+            if(e) e.stopPropagation();
+            isStarted = true;
+            
+            audioIntro.pause(); audioIntro.currentTime = 0;
+            sfxNoise.play();
+            
+            fakeUI.style.opacity = 0;
+            setTimeout(() => {
+                fakeUI.style.display = 'none';
+                horrorUI.style.display = 'block';
+                audioBgm.volume = 0.8; audioBgm.play();
+                collectData();
+                runScript();
+            }, 1500);
+        }
+
+        // --- KỊCH BẢN "TÔI - EM" (BIẾN THÁI + KINH DỊ) ---
+        let script = [
+            { t: "Không có ai yêu em ở đây đâu.", type: 'auto', style: 'hack', d: 3000 },
+            { t: "Chỉ có tôi... người luôn dõi theo em trong bóng tối.", type: 'auto', style: 'obsess', d: 3500 },
+            { t: "Cuối cùng tôi cũng có cơ hội nói chuyện với em.", type: 'auto', d: 3000 },
+            { t: "Nói cho tôi biết tên của em đi. Tôi muốn thì thầm nó mỗi đêm.", type: 'input', key: 'name' },
+            { t: "LOGIC_NAME", type: 'auto', style: 'obsess', d: 3500 },
+
+            // HACKER START
+            { t: "Tôi biết em đang dùng OS... Tay em chạm vào nó thật đẹp.", type: 'hack', d: 4000 },
+            { t: "Tôi cũng biết em đang ở CITY... Tôi đang đứng rất gần.", type: 'hack', d: 4000 },
+
+            // TÂM LÝ 1: CÔ ĐƠN & QUAN SÁT
+            { t: "Sao giờ này em chưa ngủ? Em đang trốn tránh điều gì à?", type: 'input', key: 'hiding' },
+            { t: "Đừng nói dối. Tôi thấy em đang run rẩy.", type: 'auto', style: 'psycho', d: 4000 },
+            { t: "Hôm nay em trông mệt mỏi quá. Mắt em thâm quầng rồi.", type: 'auto', style: 'obsess', d: 3500 },
+            
+            // STALKER 1: QUẦN ÁO (Biến thái nhẹ)
+            { t: "Em đang mặc áo màu gì thế? Camera của tôi nhìn không rõ lắm.", type: 'input', key: 'clothes' },
+            { t: "LOGIC_CLOTHES", type: 'auto', style: 'obsess', d: 4000 },
+
+            // STALKER 2: CƠ THỂ
+            { t: "Em có biết là da của em trông rất mềm không?", type: 'auto', style: 'obsess', d: 3500 },
+            { t: "Tôi muốn chạm vào nó... vuốt ve nó.", type: 'input', key: 'touch' },
+            { t: "LOGIC_TOUCH", type: 'auto', style: 'obsess', d: 4000 },
+
+            // CAMERA CHECK
+            { t: "Em có dán camera trước lại không đấy?", type: 'input', key: 'cam' },
+            { t: "LOGIC_CAM", type: 'auto', style: 'obsess', d: 4000 },
+
+            // TÂM LÝ 2: ẢO GIÁC
+            { t: "Khoan đã... Em giữ im lặng nhé.", type: 'auto', d: 2500 },
+            { t: "Em có nghe thấy tiếng thở của ai đó trong phòng không?", type: 'input', key: 'breath' },
+            { t: "Đó là tiếng thở của tôi đấy... Tôi đang ở rất gần.", type: 'auto', style: 'psycho', d: 4000 },
+            
+            // --- CÁI BÓNG XUẤT HIỆN ---
+            { t: "Nhìn kìa... Có cái gì đó vừa lướt qua sau lưng em.", type: 'auto', effect: 'shadow_fly', d: 3500 },
+            { t: "Em có thấy nó không? Cái bóng đen ấy?", type: 'input', key: 'shadow' },
+            
+            // TÂM LÝ 3: ĐE DỌA
+            { t: "Nó đang tiến lại gần tủ quần áo của em.", type: 'auto', style: 'psycho', d: 4000 },
+            { t: "Nó đang nhìn chằm chằm vào gáy em đấy.", type: 'auto', d: 3500 },
+            { t: "Em có dám quay lại nhìn không?", type: 'input', key: 'turn' },
+            { t: "Đừng dại dột. Ngoan ngoãn nhìn vào tôi này.", type: 'auto', style: 'obsess', d: 4000 },
+
+            // FINAL STAGE: CHIẾM HỮU
+            { t: "Pin của em còn BATTERY... Em không chạy thoát được đâu.", type: 'hack', d: 3500 },
+            { t: "Cái bóng đèn này phiền phức quá...", type: 'auto', d: 3000 },
+            { t: "Tôi muốn không gian chỉ có hai ta.", type: 'auto', style: 'obsess', d: 3500 },
+            { t: "Tôi tắt nó đi nhé?", type: 'input', key: 'light' },
+
+            // TẮT ĐÈN
+            { t: "TẠM BIỆT ÁNH SÁNG.", type: 'auto', effect: 'lights_out', d: 4000 }, 
+
+            { t: "Bây giờ chỉ còn em và tôi.", type: 'auto', style: 'obsess', d: 3000 },
+            { t: "Tôi đang vuốt tóc em này... Em có cảm thấy không?", type: 'auto', style: 'obsess', d: 3500 },
+            { t: "Cúi xuống gầm bàn đi em...", type: 'input', key: 'look' },
+            
+            { t: "TÌM THẤY EM RỒI.", type: 'auto', style: 'psycho', d: 1000 }
+        ];
+
+        let cur = 0;
+
+        function runScript() {
+            if(cur >= script.length) { triggerEnd(); return; }
+            
+            let s = script[cur];
+            let txt = s.t.replace("OS", TARGET.os).replace("CITY", TARGET.city).replace("BATTERY", TARGET.battery);
+
+            // LOGIC "TÔI - EM" BIẾN THÁI
+            if(txt === "LOGIC_NAME") txt = `${TARGET.name}... Tên em ngọt ngào quá. Tôi muốn khắc nó lên da thịt mình.`;
+            
+            if(txt === "LOGIC_CLOTHES") {
+                 let c = (answers.clothes || "màu đó").toLowerCase();
+                 txt = `Màu ${c} ư? Nó rất hợp với làn da trắng trẻo của em. Nhưng tôi thích em không mặc gì hơn.`;
+            }
+            if(txt === "LOGIC_CAM") {
+                let a = (answers.cam || "").toLowerCase();
+                if(a.includes('co') || a.includes('yes')) txt = "Che làm gì? Vô ích thôi. Tôi đã hack micro rồi. Nghe tiếng em thở thôi cũng đủ làm tôi hưng phấn.";
+                else txt = "Em ngoan lắm. Nhờ vậy mà nãy giờ tôi ngắm em không chớp mắt. Em đẹp hơn những gì tôi tưởng tượng.";
+            }
+            if(txt === "LOGIC_TOUCH") {
+                let a = (answers.touch || "").toLowerCase();
+                if(a.includes('khong') || a.includes('no')) txt = "Đừng từ chối tôi. Đêm qua lúc em ngủ, tôi đã chạm vào em rồi mà.";
+                else txt = "Em dễ dãi thật đấy... Tôi thích. Đợi chút, tay tôi lạnh lắm.";
+            }
+
+            if(s.effect === 'shadow_fly') {
+                shadow.classList.add('fly-pass');
+                setTimeout(() => shadow.classList.remove('fly-pass'), 1000);
+            }
+            if(s.effect === 'lights_out') {
+                sfxShatter.play();
+                document.body.classList.add('lights-out'); 
+                lamp.style.animation = "none"; lamp.style.display = "none";
+            }
+
+            typeWriter(txt, s.style, () => {
+                if(s.type === 'input') { inp.style.opacity = 1; inp.focus(); }
+                else setTimeout(() => { cur++; runScript(); }, s.d);
+            });
+        }
+
+        function typeWriter(txt, style, cb) {
+            msgBox.innerHTML = ""; msgBox.className = ""; inp.style.opacity = 0; inp.value = "";
+            
+            if(style === 'hack') msgBox.className = "hack-text";
+            else if(style === 'obsess') msgBox.className = "obsess-text";
+            else if(style === 'psycho') msgBox.className = "psycho-text";
+            
+            let i=0;
+            function t() {
+                if(i < txt.length) { 
+                    msgBox.innerHTML += txt.charAt(i); i++; 
+                    setTimeout(t, Math.floor(Math.random()*50)+30); 
+                } else cb();
+            }
+            t();
+        }
+
+        inp.addEventListener('keypress', (e) => {
+            if(e.key === 'Enter') {
+                if(!inp.value) return;
+                let key = script[cur].key;
+                if(key === 'name') TARGET.name = inp.value; 
+                else answers[key] = inp.value;
+                cur++; setTimeout(runScript, 500);
+            }
+        });
+
+        function triggerEnd() {
+            horrorUI.style.display = 'none';
+            document.getElementById('bsod').style.display = 'flex';
+            
+            document.getElementById('info-name').innerText = TARGET.name;
+            document.getElementById('info-loc').innerText = TARGET.city;
+            document.getElementById('info-ip').innerText = TARGET.ip;
+            document.getElementById('info-os').innerText = TARGET.os;
+            document.getElementById('info-bat').innerText = TARGET.battery;
+
+            audioBgm.pause();
+            setTimeout(() => {
+                document.getElementById('bsod').style.display = 'none';
+                document.getElementById('static-scare').style.display = 'block';
+                sfxNoise.volume = 1.0; sfxNoise.play();
+                setTimeout(() => location.reload(), 4000);
+            }, 5000);
+        }
+    </script>
+</body>
+</html>
